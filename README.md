@@ -1,11 +1,11 @@
-```markdown
+
 # Caustic Lens Design — Pure Python Implementation
 
 This is a pure Python reimplementation of [`fast_caustic_design` (C++)](https://github.com/dylanmsu/fast_caustic_design.git), following the exact same algorithmic pipeline:
 
-```
+
 Target Image → Optimal Transport OT → Target Landing Points → Fresnel Target Normals → Normal Integration → OBJ Lens
-```
+
 
 ## Files
 
@@ -18,14 +18,15 @@ Target Image → Optimal Transport OT → Target Landing Points → Fresnel Targ
 | `caustic_design_tutorial.ipynb` | Jupyter tutorial notebook (step-by-step explanation) |
 | `make_notebook.py` | Script to regenerate the above notebook |
 
-## Dependencies (prefer locally installed packages)
-
+## Dependencies
 - `numpy`, `scipy` (sparse matrices / SuperLU / Delaunay), `Pillow`
 - `numba` (Just-In-Time compilation, used to accelerate numerical computations)
 - `pyceres` (Python bindings for Ceres Solver, used for normal integration)
 
 ## Usage
-
+```bash
+pip install -r requirements.txt
+```
 ```bash
 cd caustic_python
 python run.py --in_trg ../data/ring.png --res 64 --ot_res 128 --output ring_caustic.obj
@@ -48,4 +49,4 @@ Common parameters: `--res` (lens mesh resolution), `--ot_res` (OT resolution), `
 Normal integration is solved by Ceres (C++), with cost functions compiled using **Numba JIT** (analytical Jacobians + single-block aggregation),
 achieving accuracy consistent with the C++ version. Benchmarks: `res=64, ot_res=128` takes about 21 seconds (compared to ~1.6 minutes for the original finite-difference version, a ~4.6× speedup);
 `res=256, ot_res=512` takes about 5–6 minutes; `res=512` takes about 20–25 minutes (still limited by interpreter overhead from Python callbacks per vertex; the pure C++ version takes about 6 minutes).
-```
+
