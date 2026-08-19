@@ -1,50 +1,52 @@
-# Caustic 透镜设计 — 纯 Python 实现
 
-这是 `fast_caustic_design`（C++）的纯 Python 复现，算法流程完全一致：
+# Caustic Lens Design — Pure Python Implementation
 
+This is a pure Python reimplementation of [`fast_caustic_design` (C++)](https://github.com/dylanmsu/fast_caustic_design.git), following the exact same algorithmic pipeline:
+
+
+Target Image → Optimal Transport OT → Target Landing Points → Fresnel Target Normals → Normal Integration → OBJ Lens
+
+
+## Files
+
+| File | Description |
+|------|-------------|
+| `otmap.py` | Optimal transport solver (OTMap / Instant Transport Maps) + inverse mapping |
+| `mesh.py` | Regular triangular mesh + cotangent Laplacian + OBJ export |
+| `caustic_design.py` | Main pipeline: Fresnel mapping, normal integration, `run_caustic()` |
+| `run.py` | Command-line entry point |
+| `caustic_design_tutorial.ipynb` | Jupyter tutorial notebook (step-by-step explanation) |
+| `make_notebook.py` | Script to regenerate the above notebook |
+
+## Dependencies
+- `numpy`, `scipy` (sparse matrices / SuperLU / Delaunay), `Pillow`
+- `numba` (Just-In-Time compilation, used to accelerate numerical computations)
+- `pyceres` (Python bindings for Ceres Solver, used for normal integration)
+
+## Usage
+```bash
+pip install -r requirements.txt
 ```
-目标图像  →  最优传输 OT  →  目标落点  →  Fresnel 目标法线  →  法线积分  →  OBJ 透镜
-```
-
-## 文件
-
-| 文件 | 说明 |
-|------|------|
-| `otmap.py` | 最优传输求解器（OTMap / Instant Transport Maps）+ 逆映射 |
-| `mesh.py` | 正则三角网格 + 余切 Laplacian + OBJ 导出 |
-| `caustic_design.py` | 主流程：Fresnel 映射、法线积分、`run_caustic()` |
-| `run.py` | 命令行入口 |
-| `caustic_design_tutorial.ipynb` | Jupyter 教程手册（逐步讲解） |
-| `make_notebook.py` | 重新生成上面 notebook 的脚本 |
-
-## 依赖（优先本机已安装）
-
-- `numpy`, `scipy`（稀疏矩阵 / SuperLU / Delaunay）, `Pillow`
-- `pyceres`（Ceres Solver 的 Python 绑定，法线积分）
-- 可视化（notebook 用）：`matplotlib`
-
-## 运行
-
 ```bash
 cd caustic_python
 python run.py --in_trg ../data/ring.png --res 64 --ot_res 128 --output ring_caustic.obj
 ```
 
-常用参数：`--res`（透镜网格分辨率）、`--ot_res`（OT 分辨率）、`--focal_l`、`--thickness`、
-`--mesh_width`、`--refractive_index`、`--outer_iterations`。
+Common parameters: `--res` (lens mesh resolution), `--ot_res` (OT resolution), `--focal_l`, `--thickness`,
+`--mesh_width`, `--refractive_index`, `--outer_iterations`.
 
-## 与 C++ 版的关系
+## Relationship to the C++ Version
 
-- 算法、公式、权重（`EINT_WEIGHT=0.01 / EDIR_WEIGHT=5.0 / EREG_WEIGHT=1.0`）与 C++ 源码一一对应。
-- 法线积分：与 C++ 一样使用 **Ceres Solver**（经 `pyceres` 绑定）——信赖域 Levenberg-Marquardt +
-  Schur 补 + ITERATIVE_SCHUR 线性求解，**解析雅可比**（无有限差分、无阻尼高斯-牛顿、不显式
-  存储完整矩阵），达到机器精度，可支持 512 及更高分辨率。
-- 逆映射：C++ 用 BVH2D 的双线性四边形查找；本实现用 Delaunay 三角剖分的分片线性查找，
-  对光滑映射二者相差 $O(1/n^2)$，可忽略。
+- The algorithm, formulas, and weights (`EINT_WEIGHT=0.01 / EDIR_WEIGHT=5.0 / EREG_WEIGHT=1.0`) correspond exactly to the C++ source code.
+- Normal integration: uses **Ceres Solver** (via `pyceres`) just like the C++ version — trust-region Levenberg–Marquardt with
+  Schur complement + ITERATIVE_SCHUR linear solver, **analytical Jacobians** (no finite differences, no damped Gauss–Newton, no
+  explicit storage of the full matrix), achieving machine precision and supporting resolutions of 512 and above.
+- Inverse mapping: the C++ version uses BVH2D with bilinear quadrilateral lookup; this implementation uses piecewise linear lookup via Delaunay triangulation.
+  For smooth mappings, the difference between the two is $O(1/n^2)$, which is negligible.
 
-## 性能
+## Performance
 
-法线积分由 Ceres（C++）求解，代价函数用 **Numba JIT** 编译（解析雅可比 + 单块合并），
-精度与 C++ 一致。实测 `res=64, ot_res=128` 约 21 秒（原始有限差分版约 1.6 分钟，提速约 4.6 倍）；
-`res=256, ot_res=512` 约 5–6 分钟；`res=512` 约 20–25 分钟（仍受每个顶点一次 Python 回调的
-解释器开销限制，纯 C++ 版约 6 分钟）。
+Normal integration is solved by Ceres (C++), with cost functions compiled using **Numba JIT** (analytical Jacobians + single-block aggregation),
+achieving accuracy consistent with the C++ version. Benchmarks: `res=64, ot_res=128` takes about 21 seconds (compared to ~1.6 minutes for the original finite-difference version, a ~4.6× speedup);
+`res=256, ot_res=512` takes about 5–6 minutes; `res=512` takes about 20–25 minutes (still limited by interpreter overhead from Python callbacks per vertex; the pure C++ version takes about 6 minutes).
+
